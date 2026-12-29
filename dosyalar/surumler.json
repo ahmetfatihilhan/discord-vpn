@@ -1,0 +1,14 @@
+{
+    "wgcf":  {
+                 "surum":  "2.3.1",
+                 "dosya":  "wgcf-2.3.1.exe",
+                 "sha256":  "E222FD9443D7CB3264D825A3E86967797FC9C938507C5D93E3CC21E4AED11DCC",
+                 "url":  "https://github.com/ViRb3/wgcf/releases/download/v2.3.1/wgcf_2.3.1_windows_amd64.exe"
+             },
+    "wiresock":  {
+                     "surum":  "3.10.1",
+                     "dosya":  "wiresock-3.10.1.exe",
+                     "sha256":  "24544FC90E7518BDC42D80A50764F726093BC1D215DF9B99A42D014D97A88432",
+                     "url":  "https://wiresock.net/_api/download-release.php?product=wiresock-secure-connect-sdk\u0026platform=x64\u0026version=3.10.1.0\u0026channel=winget"
+                 }
+}
