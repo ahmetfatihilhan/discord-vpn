@@ -1,0 +1,30 @@
+﻿DISCORD VPN KURULUMU
+
+Ne yapar: Sadece Discord'u VPN'den geçirir. Oyunlar ve tarayıcı normal internette kalır.
+
+KURULUM
+1. Zip dosyasına sağ tıkla, "Tümünü ayıkla" de. Zip içinden açma, çalışmaz.
+2. İnternete bağlı ol, "Kur.cmd" dosyasına çift tıkla.
+3. Yönetici penceresinde Evet de, sonra E yazıp Enter'a bas.
+4. Yeni sürüm varsa kendisi bulup kurar. Yeşil "BİTTİ" yazısını bekle. 
+5. Discord kurulu değilse kurulumu iner ve kendiliğinden açılır. Bitmesini bekle, hesabınla gir.
+
+Sıra önemli: önce VPN, sonra Discord. Kur bunu kendisi yapar.
+
+GÜNCELLEMEK İÇİN
+"Guncelle.cmd" dosyasına çift tıkla. Yeni sürüm yoksa "zaten güncel" der.
+Varsa Evet de, E yazıp Enter'a bas; indirir, kurar ve bu klasörü de yeniler.
+Bu sadece ayıklanmış klasörü yeniler, zip eski kalır.
+Güncellemezsen de olur: Kur zaten yeni sürüme kendisi bakar. Discord da kendini günceller.
+
+KALDIRMAK İÇİN
+"Kaldir.cmd" dosyasına çift tıkla, bitince bilgisayarı yeniden başlat.
+
+HATA OLURSA
+- Kırmızı yazıyı oku. Yaptığını kendisi geri alır.
+- Bilgisayarı yeniden başlatıp bir kez daha dene.
+
+Klasördeki "dosyalar" klasörünü silme ve içini değiştirme.
+Bu pakette hazır program yok. Kur, programları resmî yerlerinden indirir ve değişmemiş olduklarını kontrol eder:
+wgcf (github.com/ViRb3/wgcf), WireSock SDK (wiresock.net, sadece kişisel kullanım), Discord (discord.com).
+Bu programların yapımcılarıyla bağlantımız yok. Yaşadığın yerdeki kurallara uymak sana ait.

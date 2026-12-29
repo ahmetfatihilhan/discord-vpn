@@ -1,2 +1,33 @@
-# discord-vpn
-Sadece Discord'u VPN'den geçiren Windows kurulumu
+# Discord VPN Kurulum
+
+Sadece Discord'u VPN'den geçirir. Oyunlar, Steam ve tarayıcı normal internette kalır. Windows 10/11, 64 bit.
+
+## [⬇ Zip'i indir](https://github.com/ahmetfatihilhan/discord-vpn/releases/latest/download/Discord-VPN-Kurulum.zip)
+
+Videolu anlatım: https://youtu.be/PvAWE8PY2Vg
+
+## Kurulum
+
+1. Zip'e sağ tıkla, **Tümünü ayıkla** de. Zip'in içinden açma, çalışmaz.
+2. **Kur.cmd** dosyasına çift tıkla, Windows sorunca **Evet**'e bas.
+3. **E** yaz, Enter'a bas. Yeşil **BİTTİ** yazısını bekle.
+4. Discord'u tamamen kapatıp yeniden aç. Kurulu değilse kurulumu kendiliğinden açılır.
+
+Kaldırmak için **Kaldir.cmd** dosyasına çift tıkla, bitince bilgisayarı yeniden başlat.
+
+## İçinde ne var?
+
+Zip'in içinde hazır program yok. `Kur.cmd`, programları resmî yerlerinden indirir ve SHA-256 ile değişmemiş olduklarını kontrol eder:
+
+- [wgcf](https://github.com/ViRb3/wgcf): Cloudflare WARP için VPN profili oluşturur
+- [WireSock SDK](https://wiresock.net/wiresock-sdk): VPN'i sadece Discord'a uygular, ağ sürücüsü kurar, kişisel kullanım için ücretsizdir
+- [Discord](https://discord.com/download): sadece bilgisayarda yoksa
+
+Ayrıca Discord adresleri için DNS kuralı ekler (1.1.1.1). Yaptığı her şey [dosyalar/kurulum.ps1](dosyalar/kurulum.ps1) içinde okunabilir.
+
+## Bil
+
+- Her internet sağlayıcısında çalışmayabilir.
+- VirusTotal, 29 Aralık 2026: Discord 0/68, wgcf 2.3.1 0/66, WireSock 3.10.1 1/70. Tarama garanti değildir, kendin de kontrol et.
+- Kurarken Cloudflare ve WireSock kullanım şartlarını kabul etmiş olursun.
+- Cloudflare, Discord ve WireSock ile bağlantımız yok. Yaşadığın yerdeki kurallara uymak sana ait.
