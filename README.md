@@ -2,7 +2,9 @@
 
 Sadece Discord'u VPN'den geçirir. Oyunlar, Steam ve tarayıcı normal internette kalır. Windows 10/11, 64 bit.
 
-## [⬇ Zip'i indir](https://github.com/ahmetfatihilhan/discord-vpn/releases/latest/download/Discord-VPN-Kurulum.zip)
+[![ZIP'i indir](https://img.shields.io/badge/ZIP%27%C4%B0%20%C4%B0ND%C4%B0R-2ea44f?style=for-the-badge&logo=github&logoColor=white)](https://github.com/ahmetfatihilhan/discord-vpn/releases/latest/download/Discord-VPN-Kurulum.zip)
+
+Düğmeye bas, zip doğrudan iner.
 
 Videolu anlatım: https://youtu.be/PvAWE8PY2Vg
 
