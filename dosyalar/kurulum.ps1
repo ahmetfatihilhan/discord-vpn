@@ -1,5 +1,6 @@
-﻿# -Eski: skip the update check and use the versions already in the package (internal fallback).
-param([switch]$Kaldir, [switch]$Guncelle, [switch]$Eski)
+﻿# -Otomatik: started by the icon's update button, so nothing is asked.
+# -Eski: skip the update check and use the versions already in the package (internal fallback).
+param([switch]$Kaldir, [switch]$Guncelle, [switch]$Eski, [switch]$Otomatik)
 # Routes only Discord through Cloudflare WARP (wgcf + WireSock). Undoes its own changes if the tunnel does not work.
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -12,6 +13,7 @@ $tag     = 'DiscordVPN-DNS'
 $domains = 'discord.com', 'discord.gg', 'discordapp.com', 'discordapp.net', '.discord.com', '.discord.gg', '.discordapp.com', '.discordapp.net', '.discord.media', '.discordcdn.com'
 $simge   = 'Discord VPN Simgesi'
 $simgeDir = "$env:ProgramFiles\Discord VPN"
+$updateDir = "$simgeDir Guncelleme"
 $work    = Join-Path $env:TEMP ('dcvpn-' + [guid]::NewGuid().ToString('N'))
 
 function L($s, $renk = 'Gray') {
@@ -81,16 +83,18 @@ function Stop-Simge {
 function Remove-Simge {
     Stop-Simge
     Unregister-ScheduledTask $simge -Confirm:$false -EA SilentlyContinue
-    if (Test-Path $simgeDir) { Remove-Item $simgeDir -Recurse -Force }
+    foreach ($d in $simgeDir, $updateDir) { if (Test-Path $d) { Remove-Item $d -Recurse -Force -EA SilentlyContinue } }
 }
 function Install-Simge($results, $limit) {
     # Runs elevated at logon, so it must live where only administrators can write.
     New-Item -ItemType Directory $simgeDir -Force | Out-Null
     $exe = "$simgeDir\DiscordVPN.exe"
-    if (Test-Path $exe) { Remove-Item $exe -Force }
-    Add-Type -Path "$PSScriptRoot\izleyici.cs" -OutputAssembly $exe -OutputType WindowsApplication -ReferencedAssemblies System.dll, System.Drawing.dll, System.Windows.Forms.dll, System.ServiceProcess.dll
+    # The working icon is kept until the new one has proved itself.
+    if (Test-Path $exe) { Copy-Item $simgeDir "$work\simge" -Recurse; Remove-Item $exe -Force }
+    Add-Type -Path "$PSScriptRoot\izleyici.cs" -OutputAssembly $exe -OutputType WindowsApplication -ReferencedAssemblies System.dll, System.Drawing.dll, System.Windows.Forms.dll, System.ServiceProcess.dll, System.IO.Compression.FileSystem.dll
     [IO.File]::WriteAllLines("$simgeDir\profiller.txt", [string[]]($results | ForEach-Object { "$($_.profil)`t$($_.ping)`t$($_.sehir)" }))
     [IO.File]::WriteAllText("$simgeDir\sinir.txt", "$limit`r`n$($results[0].ping)")
+    Copy-Item $verFile $simgeDir -Force
     # Without its own path through the VPN it would see every server as broken and keep switching.
     if ((Start-Process $exe -ArgumentList '-test' -Wait -PassThru).ExitCode -ne 0) { throw 'simge VPN''i göremedi' }
     $me = [Security.Principal.WindowsIdentity]::GetCurrent().Name
@@ -143,6 +147,7 @@ $oldVersions = $null
 $added = @()
 $changed = $false
 $retry = $false
+$failed = $false
 try {
     if ($Kaldir) {
         L 'Discord VPN kaldırılıyor...' Cyan
@@ -156,7 +161,7 @@ try {
     L 'Discord VPN kurulumu' Cyan
     Write-Host 'Bu kurulum ücretsiz bir Cloudflare WARP hesabı açar ve WireSock programını kurar.'
     Write-Host 'Devam edersen Cloudflare ve WireSock kullanım şartlarını kabul etmiş olursun.'
-    if (-not $Eski -and (Read-Host 'Devam edilsin mi? (E/H)') -notmatch '^[eEyY]') { L 'Vazgeçildi, hiçbir şey yapılmadı.'; return }
+    if (-not $Eski -and -not $Otomatik -and (Read-Host 'Devam edilsin mi? (E/H)') -notmatch '^[eEyY]') { L 'Vazgeçildi, hiçbir şey yapılmadı.'; return }
     if ($env:PROCESSOR_ARCHITECTURE -ne 'AMD64') { throw 'Bu paket 64 bit Windows içindir.' }
     New-Item -ItemType Directory $work | Out-Null
 
@@ -300,7 +305,11 @@ try {
     }
 
     try { Install-Simge $results $limit; L 'Saatin yanına durum simgesi eklendi.' }
-    catch { L "Durum simgesi eklenemedi, VPN onsuz da çalışır. ($($_.Exception.Message))" Yellow; Remove-Simge }
+    catch {
+        L "Durum simgesi eklenemedi, VPN onsuz da çalışır. ($($_.Exception.Message))" Yellow
+        if (Test-Path "$work\simge") { Stop-Simge; Copy-Item "$work\simge\*" $simgeDir -Recurse -Force; Start-ScheduledTask $simge -EA SilentlyContinue; L 'Önceki simge geri konuldu.' Yellow }
+        else { Remove-Simge }
+    }
 
     if ($oldVersions) {
         foreach ($n in $updates) {
@@ -327,6 +336,7 @@ try {
     }
     L 'BİTTİ: Discord VPN çalışıyor. Discord açıksa tamamen kapatıp yeniden aç.' Green
 } catch {
+    $failed = $true
     L "HATA: $($_.Exception.Message)" Red
     if ($oldVersions) { Save-Versions $oldVersions; L 'Paket eski sürümüne döndürüldü.' }
     foreach ($f in $added) { Remove-Item (Join-Path $PSScriptRoot $f) -Force -EA SilentlyContinue }
@@ -353,10 +363,15 @@ try {
     if (Test-Path $work) { Remove-Item $work -Recurse -Force -EA SilentlyContinue }
     if (-not $retry) {
         Write-Host "Kayıt: $log"
-        [void](Read-Host 'Kapatmak için Enter')
+        if ($Otomatik) {
+            # The icon closed itself for the update. After a failure the old one has to come back.
+            if (-not (Get-Process DiscordVPN -EA SilentlyContinue)) { Start-ScheduledTask $simge -EA SilentlyContinue }
+            if ($PSScriptRoot -like "$updateDir\*") { Remove-Item $updateDir -Recurse -Force -EA SilentlyContinue }
+        }
+        if ($Otomatik -and -not $failed) { Start-Sleep 5 } else { [void](Read-Host 'Kapatmak için Enter') }
     }
 }
 if ($retry) {
     L 'Yeni sürüm olmadı, paketteki eski sürümle deneniyor...' Yellow
-    & $PSCommandPath -Eski
+    & $PSCommandPath -Eski -Otomatik:$Otomatik
 }

@@ -17,7 +17,7 @@ static class DiscordVpn
 {
     const string Svc = "wiresock-client-service";
     const int SlowSeconds = 60, SlowPauseMinutes = 10;
-    const string Version = "1.2", Releases = "https://github.com/ahmetfatihilhan/discord-vpn/releases/latest";
+    const string Version = "1.2", Repo = "https://github.com/ahmetfatihilhan/discord-vpn";
     const double FirstBackMinutes = 30, MaxBackMinutes = 240;
     // The installer writes this person's own values to sinir.txt: the limit, then the ping of the best server.
     static int SlowMs = 70, BestMs = 100000;
@@ -30,7 +30,8 @@ static class DiscordVpn
     static MenuItem header, news;
     static SynchronizationContext ui;
     static Icon green, yellow, red;
-    static string last;
+    static string last, found;
+    static volatile string installer;
 
     // Any answer counts, even an error page: then Discord itself has a problem and another server would not help.
     static bool Discord()
@@ -129,37 +130,127 @@ static class DiscordVpn
     }
 
     // GitHub answers this address with a redirect to the newest release, so no download and no rate limit.
+    static string Newest(string repo)
+    {
+        var req = (HttpWebRequest)WebRequest.Create(repo + "/releases/latest");
+        req.Method = "HEAD";
+        req.Timeout = 10000;
+        req.AllowAutoRedirect = false;
+        req.UserAgent = "discord-vpn";
+        using (var res = req.GetResponse())
+        {
+            var m = Regex.Match(res.Headers["Location"] ?? "", @"/tag/v?(\d+(\.\d+)+)$");
+            if (!m.Success) throw new Exception("sürüm okunamadı: " + repo);
+            return m.Groups[1].Value;
+        }
+    }
+
+    // Same source as the installer. curl is not in the VPN: GitHub limits this address per IP, and WARP's are shared.
+    static string NewestWireSock()
+    {
+        using (var p = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "curl.exe"), "-s --max-time 15 -A discord-vpn https://api.github.com/repos/microsoft/winget-pkgs/contents/manifests/n/NTKERNEL/WireSockVPNClientCLI") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true }))
+        {
+            string best = null;
+            foreach (Match m in Regex.Matches(p.StandardOutput.ReadToEnd(), "\"name\":\\s*\"(\\d+(\\.\\d+){1,3})\""))
+                if (Newer(m.Groups[1].Value, best ?? "0.0")) best = m.Groups[1].Value;
+            if (best == null) throw new Exception("WireSock sürümü okunamadı");
+            return best;
+        }
+    }
+
+    static bool Newer(string a, string b)
+    {
+        return new Version(a) > new Version(b);
+    }
+
+    // What is newer than the installed version, or null.
+    static string FindNews()
+    {
+        string v = Newest(Repo);
+        if (Newer(v, Version)) return v;
+        try
+        {
+            string own = File.ReadAllText(Path.Combine(Dir, "surumler.json"));
+            foreach (var name in new[] { "wgcf", "wiresock" })
+            {
+                string now = Regex.Match(own, "\"" + name + "\"[^}]*?\"surum\":\\s*\"([\\d.]+)\"").Groups[1].Value;
+                v = name == "wgcf" ? Newest("https://github.com/ViRb3/wgcf") : NewestWireSock();
+                if (Newer(v, now)) return name + " " + v;
+            }
+        }
+        catch (Exception e) { Log("yardımcı program kontrolü: " + e.Message); }
+        return null;
+    }
+
     static void CheckNews()
     {
         try
         {
-            var req = (HttpWebRequest)WebRequest.Create(Releases);
-            req.Method = "HEAD";
-            req.Timeout = 10000;
-            req.AllowAutoRedirect = false;
-            req.UserAgent = "discord-vpn";
-            string to;
-            using (var res = req.GetResponse()) to = res.Headers["Location"] ?? "";
-            var m = Regex.Match(to, @"/tag/v?(\d+(\.\d+)+)$");
-            if (!m.Success || new Version(m.Groups[1].Value) <= new Version(Version)) return;
-            string v = m.Groups[1].Value, told = Path.Combine(Dir, "haber.txt");
+            string v = FindNews();
+            if (v == null) return;
+            string told = Path.Combine(Dir, "haber.txt");
             bool tell = !File.Exists(told) || File.ReadAllText(told) != v; // one balloon per version, the menu line stays
             File.WriteAllText(told, v);
             Log("yeni sürüm var: " + v);
             ui.Post(delegate
             {
-                news.Text = "Yeni sürüm var: " + v + " (indirme sayfasını aç)";
-                news.Visible = true;
-                if (tell) icon.ShowBalloonTip(10000, "Discord VPN", "Yeni sürüm çıktı: " + v + ". İndirmek için buraya tıkla.", ToolTipIcon.Info);
+                found = v;
+                news.Text = "Güncelle (yeni: " + v + ")";
+                if (tell) Balloon("Yeni sürüm çıktı: " + v + ". Güncellemek için buraya tıkla.");
             }, null);
         }
         catch (Exception e) { Log("sürüm kontrolü: " + e.Message); }
     }
 
-    // Through Explorer the browser starts with the user's normal rights, not with this program's administrator rights.
-    static void OpenReleases()
+    static void Balloon(string s)
     {
-        Process.Start("explorer.exe", Releases);
+        icon.ShowBalloonTip(10000, "Discord VPN", s, ToolTipIcon.Info);
+    }
+
+    // Menu click: looks again, asks, then downloads the newest package. The loop starts it when it has ended.
+    static void Update()
+    {
+        news.Enabled = false;
+        new Thread(delegate()
+        {
+            string v = null, say = null;
+            try { v = FindNews(); if (v == null) say = "Zaten güncel (" + Version + ")."; }
+            catch (Exception e) { Log("güncelleme: " + e.Message); say = "Bakılamadı, internetini kontrol et."; }
+            bool call = v != null && InCall();
+            ui.Post(delegate
+            {
+                found = v;
+                news.Enabled = true;
+                if (v == null) { Balloon(say); return; }
+                string q = "Yeni sürüm: " + v + "\n\nŞimdi kurulsun mu? Discord bir iki dakika kopar." + (call ? "\nŞu an sesli konuşmadasın." : "");
+                using (var top = new Form { TopMost = true })
+                    if (MessageBox.Show(top, q, "Discord VPN", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                news.Enabled = false;
+                new Thread(delegate()
+                {
+                    try { Download(); quit = true; Wake.Set(); }
+                    catch (Exception e)
+                    {
+                        Log("güncelleme: " + e.Message);
+                        ui.Post(delegate { news.Enabled = true; Balloon("İndirilemedi, sonra tekrar dene. Hiçbir şey değişmedi."); }, null);
+                    }
+                }).Start();
+            }, null);
+        }).Start();
+    }
+
+    // Under Program Files, where only administrators can write: the script runs with administrator rights.
+    static void Download()
+    {
+        string dir = Dir + " Guncelleme", zip = Path.Combine(dir, "paket.zip");
+        if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        Directory.CreateDirectory(dir);
+        using (var c = new WebClient { Proxy = null }) c.DownloadFile(Repo + "/releases/latest/download/Discord-VPN-Kurulum.zip", zip);
+        System.IO.Compression.ZipFile.ExtractToDirectory(zip, dir);
+        File.Delete(zip);
+        string script = Path.Combine(dir, @"Discord-VPN-Kurulum\dosyalar\kurulum.ps1");
+        if (!File.Exists(script)) throw new Exception("paket beklenen biçimde değil");
+        installer = script;
     }
 
     static string Current()
@@ -369,7 +460,10 @@ static class DiscordVpn
             catch (Exception e) { Log(e.Message); }
             if (!quit) Wake.WaitOne(wait);
         }
-        ui.Post(delegate { Application.Exit(); }, null);
+        if (installer != null)
+            try { Process.Start(new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + installer + "\" -Otomatik")); }
+            catch (Exception e) { Log("güncelleme: " + e.Message); }
+        ui.Post(delegate { icon.Visible = false; Application.Exit(); }, null);
     }
 
     static Icon Dot(Color c)
@@ -398,16 +492,16 @@ static class DiscordVpn
             ui = new WindowsFormsSynchronizationContext();
             header = new MenuItem("Discord VPN") { Enabled = false };
             icon = new NotifyIcon { Icon = yellow, Text = "Discord VPN: kontrol ediliyor", Visible = true };
-            news = new MenuItem("", delegate { OpenReleases(); }) { Visible = false };
-            icon.BalloonTipClicked += delegate { OpenReleases(); };
+            news = new MenuItem("Güncelle", delegate { Update(); });
+            icon.BalloonTipClicked += delegate { if (found != null && news.Enabled) Update(); };
             var servers = new MenuItem("Sunucu seç");
             servers.MenuItems.Add("-"); // filled each time the menu opens
             icon.ContextMenu = new ContextMenu(new[] {
                 header,
-                news,
                 new MenuItem("-"),
                 servers,
                 new MenuItem("Yeniden bağlan (sıradaki sunucu)", delegate { userAsked = true; Wake.Set(); }),
+                news,
                 // The loop ends first, so the VPN is never left half switched.
                 new MenuItem("Çık (VPN çalışmaya devam eder)", delegate { icon.Visible = false; quit = true; Wake.Set(); })
             });
