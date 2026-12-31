@@ -10,6 +10,8 @@ $ws      = "$root\sdk\wiresock-client.exe"
 $svc     = 'wiresock-client-service'
 $tag     = 'DiscordVPN-DNS'
 $domains = 'discord.com', 'discord.gg', 'discordapp.com', 'discordapp.net', '.discord.com', '.discord.gg', '.discordapp.com', '.discordapp.net', '.discord.media', '.discordcdn.com'
+$simge   = 'Discord VPN Simgesi'
+$simgeDir = "$env:ProgramFiles\Discord VPN"
 $work    = Join-Path $env:TEMP ('dcvpn-' + [guid]::NewGuid().ToString('N'))
 
 function L($s, $renk = 'Gray') {
@@ -70,6 +72,34 @@ function Remove-WireSock {
     }
 }
 
+# Icon next to the clock: shows the state and moves to the next server when the tunnel stops working.
+function Stop-Simge {
+    Stop-ScheduledTask $simge -EA SilentlyContinue
+    Get-Process DiscordVPN -EA SilentlyContinue | Stop-Process -Force
+    Start-Sleep 1
+}
+function Remove-Simge {
+    Stop-Simge
+    Unregister-ScheduledTask $simge -Confirm:$false -EA SilentlyContinue
+    if (Test-Path $simgeDir) { Remove-Item $simgeDir -Recurse -Force }
+}
+function Install-Simge($profiles) {
+    # Runs elevated at logon, so it must live where only administrators can write.
+    New-Item -ItemType Directory $simgeDir -Force | Out-Null
+    $exe = "$simgeDir\DiscordVPN.exe"
+    if (Test-Path $exe) { Remove-Item $exe -Force }
+    Add-Type -Path "$PSScriptRoot\izleyici.cs" -OutputAssembly $exe -OutputType WindowsApplication -ReferencedAssemblies System.dll, System.Drawing.dll, System.Windows.Forms.dll, System.ServiceProcess.dll
+    [IO.File]::WriteAllLines("$simgeDir\profiller.txt", [string[]]$profiles)
+    # Without its own path through the VPN it would see every server as broken and keep switching.
+    if ((Start-Process $exe -ArgumentList '-test' -Wait -PassThru).ExitCode -ne 0) { throw 'simge VPN''i göremedi' }
+    $me = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+    Register-ScheduledTask $simge -Force -Action (New-ScheduledTaskAction -Execute $exe) `
+        -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $me) `
+        -Principal (New-ScheduledTaskPrincipal -UserId $me -LogonType Interactive -RunLevel Highest) `
+        -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit 0) | Out-Null
+    Start-ScheduledTask $simge
+}
+
 "==== $(Get-Date) Kaldir=$Kaldir Guncelle=$Guncelle ====" | Out-File $log -Append -Encoding utf8
 
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -115,6 +145,7 @@ $retry = $false
 try {
     if ($Kaldir) {
         L 'Discord VPN kaldırılıyor...' Cyan
+        Remove-Simge
         Remove-Dns
         if ($hadWs) { Remove-Svc; Remove-WireSock }
         L 'BİTTİ: Kaldırıldı. Bilgisayarı yeniden başlat.' Green
@@ -171,7 +202,7 @@ try {
         if ((Run { & $wgcf register --accept-tos }) -ne 0) { throw 'Cloudflare hesabı açılamadı. İnternetini kontrol et.' }
         if ((Run { & $wgcf generate }) -ne 0) { throw 'VPN profili oluşturulamadı.' }
     } finally { Pop-Location }
-    $base = [IO.File]::ReadAllText("$work\wgcf-profile.conf") -replace '(?m)^\[Peer\]\s*?$', "[Peer]`r`nAllowedApps = Discord.exe, DiscordSetup.exe"
+    $base = [IO.File]::ReadAllText("$work\wgcf-profile.conf") -replace '(?m)^\[Peer\]\s*?$', "[Peer]`r`nAllowedApps = Discord.exe, DiscordSetup.exe, DiscordVPN.exe"
     if ($base -notmatch 'AllowedApps') { throw 'VPN profili beklenen biçimde değil.' }
 
     # Imported profiles are readable by LocalSystem only, so keep the old one in place and import under a new name.
@@ -194,21 +225,28 @@ try {
     $curl = "$work\Discord.exe"
     Copy-Item "$env:SystemRoot\System32\curl.exe" $curl
     $up = $false
-    foreach ($port in 2408, 500, 1701, 4500) {
-        Remove-Svc
-        $name = "discord-warp-$stamp-$port.conf"
+    Stop-Simge
+    $h = 'engage.cloudflareclient.com'
+    $servers = "${h}:2408", "${h}:500", "${h}:1701", "${h}:4500", '162.159.192.10:2408', '162.159.192.5:4500'
+    # All servers are imported now, because the icon switches between them later.
+    $profiles = foreach ($i in 1..$servers.Count) {
+        $name = "discord-warp-$stamp-$i.conf"
         $tmp = "$work\$name"
-        [IO.File]::WriteAllText($tmp, ($base -replace '(engage\.cloudflareclient\.com):\d+', "`$1:$port"), (New-Object Text.UTF8Encoding($false)))
+        [IO.File]::WriteAllText($tmp, ($base -replace '(?m)^Endpoint[ \t]*=[^\r\n]*', "Endpoint = $($servers[$i - 1])"), (New-Object Text.UTF8Encoding($false)))
         if ((Run { & $ws import $tmp }) -ne 0) { throw 'VPN profili eklenemedi.' }
         Remove-Item $tmp -Force
-        Install-Svc "$name.dpapi"
+        "$name.dpapi"
+    }
+    foreach ($n in 1..$servers.Count) {
+        Remove-Svc
+        Install-Svc $profiles[$n - 1]
         foreach ($i in 1..3) {
             Start-Sleep 3
             $t = (& $curl -s --max-time 6 https://www.cloudflare.com/cdn-cgi/trace) -join ' '
             if ($t -match 'warp=(on|plus)') { $up = $true; break }
         }
-        if ($up) { L "    Bağlandı (port $port)."; break }
-        L "    Port $port çalışmadı, sıradaki deneniyor."
+        if ($up) { L "    Bağlandı (sunucu $n)."; break }
+        L "    Sunucu $n çalışmadı, sıradaki deneniyor."
     }
     if (-not $up) { throw 'VPN bağlanamadı. İnternet sağlayıcın engelliyor olabilir.' }
 
@@ -220,6 +258,9 @@ try {
         $code = & $curl -s -o NUL --max-time 10 -w '%{http_code}' "https://$h/"
         if ($code -eq '000') { throw "$h adresine ulaşılamadı." }
     }
+
+    try { Install-Simge $profiles; L 'Saatin yanına durum simgesi eklendi.' }
+    catch { L "Durum simgesi eklenemedi, VPN onsuz da çalışır. ($($_.Exception.Message))" Yellow; Remove-Simge }
 
     if ($oldVersions) {
         foreach ($n in $updates) {
@@ -256,8 +297,10 @@ try {
                 # An earlier working setup existed: put it back instead of removing WireSock.
                 Remove-Svc
                 Install-Svc $old
+                Start-ScheduledTask $simge -EA SilentlyContinue
                 L 'Önceki VPN ayarı geri yüklendi.'
             } else {
+                Remove-Simge
                 Remove-Dns
                 Remove-Svc
                 if (-not $hadWs) { Remove-WireSock }
