@@ -14,8 +14,13 @@ Sıra önemli: önce VPN, sonra Discord. Kur bunu kendisi yapar.
 SAATİN YANINDAKİ SİMGE
 Yeşil: VPN çalışıyor. Sarı: deniyor. Kırmızı: internet yok ya da bağlanamadı.
 Üstüne gelince ping'i görürsün. Görünmüyorsa saatin yanındaki ^ okuna bas.
-VPN koparsa kendisi başka sunucuya geçer, bir dakika kadar sürebilir.
-Sağ tık > "Yeniden bağlan" ile sen de değiştirebilirsin, Discord birkaç saniye kopar.
+Kur, sunucuları senin internetinde ölçüp en hızlısını seçer, bu yüzden bir iki dakika sürer.
+VPN koparsa, Discord açılmazsa ya da ping 1 dakika boyunca normalinin çok üstünde kalırsa
+kendisi başka sunucuya geçer. Bir dakika kadar sürebilir, Discord o sırada kopar.
+Yavaş sunucuda kalırsa yarım saat sonra en iyisine döner, sesli konuşma varsa bitmesini bekler.
+Sağ tık > "Sunucu seç" ile listeden kendin seçebilirsin, Discord birkaç saniye kopar.
+Listedeki pingler kurulumda ölçülendir, bağlı olduğun sunucununki günceldir.
+Günde bir kez GitHub'a bakar, yeni sürüm çıkınca haber verir. Kendisi indirmez.
 
 GÜNCELLEMEK İÇİN
 "Guncelle.cmd" dosyasına çift tıkla. Yeni sürüm yoksa "zaten güncel" der.
