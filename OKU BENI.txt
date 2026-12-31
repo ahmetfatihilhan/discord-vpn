@@ -20,9 +20,12 @@ kendisi başka sunucuya geçer. Bir dakika kadar sürebilir, Discord o sırada k
 Yavaş sunucuda kalırsa yarım saat sonra en iyisine döner, sesli konuşma varsa bitmesini bekler.
 Sağ tık > "Sunucu seç" ile listeden kendin seçebilirsin, Discord birkaç saniye kopar.
 Listedeki pingler kurulumda ölçülendir, bağlı olduğun sunucununki günceldir.
-Günde bir kez GitHub'a bakar, yeni sürüm çıkınca haber verir. Kendisi indirmez.
+Günde bir kez GitHub'a bakar, yeni sürüm çıkınca haber verir. Sen istemeden kurmaz.
 
 GÜNCELLEMEK İÇİN
+Kolay yol: saatin yanındaki simgeye sağ tıkla, "Güncelle" de. Yenisi varsa sorar, indirip kurar.
+Olmazsa eskisine döner. Discord bir iki dakika kopar.
+Elle yapmak istersen:
 "Guncelle.cmd" dosyasına çift tıkla. Yeni sürüm yoksa "zaten güncel" der.
 Varsa Evet de, E yazıp Enter'a bas; indirir, kurar ve bu klasörü de yeniler.
 Bu sadece ayıklanmış klasörü yeniler, zip eski kalır.

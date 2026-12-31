@@ -21,7 +21,7 @@ Kaldırmak için **Kaldir.cmd** dosyasına çift tıkla, bitince bilgisayarı ye
 
 Kurulum, sunucuları senin internetinde ölçüp en hızlısını seçer, bu yüzden bir iki dakika sürer.
 
-Yeşilse VPN çalışıyor, üstüne gelince ping'i gösterir. VPN koparsa, Discord açılmazsa ya da ping 1 dakika boyunca normalinin çok üstünde kalırsa kendisi başka sunucuya geçer. Bir dakika kadar sürebilir, Discord o sırada kopar. Yavaş sunucuda kalırsa yarım saat sonra en iyisine döner, sesli konuşma varsa bitmesini bekler. Sağ tıklayıp **Sunucu seç** ile listeden kendin de seçebilirsin. Günde bir kez bu sayfaya bakar, yeni sürüm çıkınca haber verir, kendisi indirmez.
+Yeşilse VPN çalışıyor, üstüne gelince ping'i gösterir. VPN koparsa, Discord açılmazsa ya da ping 1 dakika boyunca normalinin çok üstünde kalırsa kendisi başka sunucuya geçer. Bir dakika kadar sürebilir, Discord o sırada kopar. Yavaş sunucuda kalırsa yarım saat sonra en iyisine döner, sesli konuşma varsa bitmesini bekler. Sağ tıklayıp **Sunucu seç** ile listeden kendin de seçebilirsin. Günde bir kez bu sayfaya bakar, yeni sürüm çıkınca haber verir. Sağ tıklayıp **Güncelle** deyince indirip kurar, sen istemeden kurmaz.
 
 Eski sürümü kuranlar yeni zip'i indirip **Kur.cmd**'yi yeniden çalıştırabilir.
 
