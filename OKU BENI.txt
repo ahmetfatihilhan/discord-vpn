@@ -11,6 +11,12 @@ KURULUM
 
 Sıra önemli: önce VPN, sonra Discord. Kur bunu kendisi yapar.
 
+SAATİN YANINDAKİ SİMGE
+Yeşil: VPN çalışıyor. Sarı: deniyor. Kırmızı: internet yok ya da bağlanamadı.
+Üstüne gelince ping'i görürsün. Görünmüyorsa saatin yanındaki ^ okuna bas.
+VPN koparsa kendisi başka sunucuya geçer, bir dakika kadar sürebilir.
+Sağ tık > "Yeniden bağlan" ile sen de değiştirebilirsin, Discord birkaç saniye kopar.
+
 GÜNCELLEMEK İÇİN
 "Guncelle.cmd" dosyasına çift tıkla. Yeni sürüm yoksa "zaten güncel" der.
 Varsa Evet de, E yazıp Enter'a bas; indirir, kurar ve bu klasörü de yeniler.

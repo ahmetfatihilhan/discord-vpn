@@ -17,6 +17,12 @@ Videolu anlatım: https://youtu.be/PvAWE8PY2Vg
 
 Kaldırmak için **Kaldir.cmd** dosyasına çift tıkla, bitince bilgisayarı yeniden başlat.
 
+## Saatin yanındaki simge
+
+Yeşilse VPN çalışıyor, üstüne gelince ping'i gösterir. VPN koparsa kendisi başka sunucuya geçer, bir dakika kadar sürebilir. Sağ tıklayıp **Yeniden bağlan** da diyebilirsin.
+
+Eski sürümü kuranlar yeni zip'i indirip **Kur.cmd**'yi yeniden çalıştırabilir.
+
 ## İçinde ne var?
 
 Zip'in içinde hazır program yok. `Kur.cmd`, programları resmî yerlerinden indirir ve SHA-256 ile değişmemiş olduklarını kontrol eder:
@@ -25,7 +31,7 @@ Zip'in içinde hazır program yok. `Kur.cmd`, programları resmî yerlerinden in
 - [WireSock SDK](https://wiresock.net/wiresock-sdk): VPN'i sadece Discord'a uygular, ağ sürücüsü kurar, kişisel kullanım için ücretsizdir
 - [Discord](https://discord.com/download): sadece bilgisayarda yoksa
 
-Ayrıca Discord adresleri için DNS kuralı ekler (1.1.1.1). Yaptığı her şey [dosyalar/kurulum.ps1](dosyalar/kurulum.ps1) içinde okunabilir.
+Ayrıca Discord adresleri için DNS kuralı ekler (1.1.1.1) ve simgeyi açılışa koyar. Simge programı senin bilgisayarında [dosyalar/izleyici.cs](dosyalar/izleyici.cs) kaynağından derlenir ve sunucu değiştirebilmek için yönetici yetkisiyle çalışır. Yaptığı her şey bu dosyada ve [dosyalar/kurulum.ps1](dosyalar/kurulum.ps1) içinde okunabilir.
 
 ## Bil
 
