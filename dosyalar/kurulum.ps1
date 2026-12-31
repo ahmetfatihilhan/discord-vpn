@@ -83,13 +83,14 @@ function Remove-Simge {
     Unregister-ScheduledTask $simge -Confirm:$false -EA SilentlyContinue
     if (Test-Path $simgeDir) { Remove-Item $simgeDir -Recurse -Force }
 }
-function Install-Simge($profiles) {
+function Install-Simge($results, $limit) {
     # Runs elevated at logon, so it must live where only administrators can write.
     New-Item -ItemType Directory $simgeDir -Force | Out-Null
     $exe = "$simgeDir\DiscordVPN.exe"
     if (Test-Path $exe) { Remove-Item $exe -Force }
     Add-Type -Path "$PSScriptRoot\izleyici.cs" -OutputAssembly $exe -OutputType WindowsApplication -ReferencedAssemblies System.dll, System.Drawing.dll, System.Windows.Forms.dll, System.ServiceProcess.dll
-    [IO.File]::WriteAllLines("$simgeDir\profiller.txt", [string[]]$profiles)
+    [IO.File]::WriteAllLines("$simgeDir\profiller.txt", [string[]]($results | ForEach-Object { "$($_.profil)`t$($_.ping)`t$($_.sehir)" }))
+    [IO.File]::WriteAllText("$simgeDir\sinir.txt", "$limit`r`n$($results[0].ping)")
     # Without its own path through the VPN it would see every server as broken and keep switching.
     if ((Start-Process $exe -ArgumentList '-test' -Wait -PassThru).ExitCode -ne 0) { throw 'simge VPN''i göremedi' }
     $me = [Security.Principal.WindowsIdentity]::GetCurrent().Name
@@ -224,10 +225,16 @@ try {
     # A curl copy named Discord.exe goes through the same per-app rule as the real client.
     $curl = "$work\Discord.exe"
     Copy-Item "$env:SystemRoot\System32\curl.exe" $curl
-    $up = $false
     Stop-Simge
-    $h = 'engage.cloudflareclient.com'
-    $servers = "${h}:2408", "${h}:500", "${h}:1701", "${h}:4500", '162.159.192.10:2408', '162.159.192.5:4500'
+    # The Discord rules come first, so a server that cannot reach Discord is skipped below.
+    Remove-Dns
+    foreach ($d in $domains) { Add-DnsClientNrptRule -Namespace $d -NameServers '1.1.1.1', '1.0.0.1' -Comment $tag }
+    Clear-DnsClientCache
+    # Which city each address leads to depends on the internet provider, so all are measured below.
+    $first = '162.159.192.10:2408', '162.159.192.5:4500', '162.159.195.5:2408', '162.159.195.10:4500', '162.159.192.10:500', '162.159.192.5:1701', 'engage.cloudflareclient.com:4500', '188.114.98.5:500'
+    # Other address ranges and ports, for providers that block or slow down the usual ones.
+    $extra = '188.114.96.10:2408', '188.114.97.10:1701', '188.114.99.10:4500', '162.159.192.100:854', '162.159.195.100:880', '188.114.96.100:8854', '188.114.98.100:854', 'engage.cloudflareclient.com:2408'
+    $servers = @($first) + $extra
     # All servers are imported now, because the icon switches between them later.
     $profiles = foreach ($i in 1..$servers.Count) {
         $name = "discord-warp-$stamp-$i.conf"
@@ -237,29 +244,62 @@ try {
         Remove-Item $tmp -Force
         "$name.dpapi"
     }
-    foreach ($n in 1..$servers.Count) {
+    L '    Sunucular ölçülüyor, bir iki dakika sürebilir...'
+    # Cloudflare names its cities by airport; others are shown by that code.
+    $cities = @{ IST = 'İstanbul'; AMS = 'Amsterdam'; FRA = 'Frankfurt'; SOF = 'Sofya'; OTP = 'Bükreş'; ATH = 'Atina'; VIE = 'Viyana'; BUD = 'Budapeşte'; WAW = 'Varşova'; MXP = 'Milano'; CDG = 'Paris'; LHR = 'Londra' }
+    $good = 0
+    $results = foreach ($n in 1..$servers.Count) {
+        if ($n -gt $first.Count) {
+            if ($good -ge 4) { break }
+            if ($n -eq $first.Count + 1) { L '    Yeterince iyi sunucu çıkmadı, başka adresler de deneniyor...' }
+        }
+        $up = $false
+        $ping = 9999
+        $city = 'Sunucu'
         Remove-Svc
         Install-Svc $profiles[$n - 1]
         foreach ($i in 1..3) {
             Start-Sleep 3
             $t = (& $curl -s --max-time 6 https://www.cloudflare.com/cdn-cgi/trace) -join ' '
-            if ($t -match 'warp=(on|plus)') { $up = $true; break }
+            if ($t -match 'warp=(on|plus)') { $up = (& $curl -s -o NUL --max-time 8 -w '%{http_code}' https://discord.com/) -ne '000' }
+            if ($up) { break }
         }
-        if ($up) { L "    Bağlandı (sunucu $n)."; break }
-        L "    Sunucu $n çalışmadı, sıradaki deneniyor."
+        if ($up) {
+            if ($t -match 'colo=(\w+)') { $city = $cities[$Matches[1]]; if (-not $city) { $city = $Matches[1] } }
+            $ms = foreach ($i in 1..5) {
+                $v = (& $curl -s -o NUL --max-time 5 -w '%{time_namelookup} %{time_connect}' https://www.cloudflare.com/cdn-cgi/trace) -split ' '
+                if ([double]$v[1] -gt 0) { [int](([double]$v[1] - [double]$v[0]) * 1000) }
+            }
+            if ($ms) { $ping = @($ms | Sort-Object)[[int][Math]::Floor(@($ms).Count / 2)] }
+        }
+        L $(if ($ping -lt 9999) { "    Sunucu ${n}: $ping ms ($city)" } else { "    Sunucu ${n}: çalışmadı" })
+        if ($ping -le 70) { $good++ }
+        [pscustomobject]@{ sira = $n; ping = $ping; sehir = $city; profil = $profiles[$n - 1] }
     }
-    if (-not $up) { throw 'VPN bağlanamadı. İnternet sağlayıcın engelliyor olabilir.' }
+    # Servers that failed stay at the end of the list: they may work another day.
+    $results = @($results | Sort-Object ping, sira)
+    $best = $results[0]
+    # The icon changes server above this ping. Someone whose best is 80 ms must not be switched all the time.
+    $limit = [Math]::Max(70, $best.ping + 60)
+    if ($best.ping -lt 9999) {
+        Remove-Svc
+        Install-Svc $best.profil
+        $up = $false
+        foreach ($i in 1..3) {
+            Start-Sleep 3
+            if (((& $curl -s --max-time 6 https://www.cloudflare.com/cdn-cgi/trace) -join ' ') -match 'warp=(on|plus)') { $up = $true; break }
+        }
+        if ($up) { L "    En hızlısı seçildi: sunucu $($best.sira), $($best.ping) ms." }
+    }
+    if (-not $up) { throw 'VPN üzerinden Discord''a ulaşılamadı. İnternet sağlayıcın engelliyor olabilir.' }
 
-    L '4/4 Discord adresleri ayarlanıyor...'
-    Remove-Dns
-    foreach ($d in $domains) { Add-DnsClientNrptRule -Namespace $d -NameServers '1.1.1.1', '1.0.0.1' -Comment $tag }
-    Clear-DnsClientCache
+    L '4/4 Discord adresleri deneniyor...'
     foreach ($h in 'updates.discord.com', 'discord.com', 'gateway.discord.gg') {
         $code = & $curl -s -o NUL --max-time 10 -w '%{http_code}' "https://$h/"
         if ($code -eq '000') { throw "$h adresine ulaşılamadı." }
     }
 
-    try { Install-Simge $profiles; L 'Saatin yanına durum simgesi eklendi.' }
+    try { Install-Simge $results $limit; L 'Saatin yanına durum simgesi eklendi.' }
     catch { L "Durum simgesi eklenemedi, VPN onsuz da çalışır. ($($_.Exception.Message))" Yellow; Remove-Simge }
 
     if ($oldVersions) {
